@@ -1,0 +1,46 @@
+name: Construire l'APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      # Si tu as envoyé RecitationFR.zip tel quel (pratique depuis un téléphone),
+      # on le décompresse. Sinon on utilise les fichiers du dépôt directement.
+      - name: Trouver le projet
+        run: |
+          if [ -f RecitationFR.zip ]; then
+            unzip -q -o RecitationFR.zip -d projet
+            DIR=$(dirname "$(find projet -name settings.gradle | head -n 1)")
+          else
+            DIR=$(dirname "$(find . -name settings.gradle -not -path '*/projet/*' | head -n 1)")
+          fi
+          echo "Projet trouvé dans : $DIR"
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+
+      - name: Installer Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Compiler l'APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug --no-daemon
+
+      - name: Mettre l'APK à disposition
+        uses: actions/upload-artifact@v4
+        with:
+          name: RecitationFR-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
