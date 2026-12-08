@@ -15,12 +15,21 @@ jobs:
       # on le décompresse. Sinon on utilise les fichiers du dépôt directement.
       - name: Trouver le projet
         run: |
-          if [ -f RecitationFR.zip ]; then
-            unzip -q -o RecitationFR.zip -d projet
-            DIR=$(dirname "$(find projet -name settings.gradle | head -n 1)")
-          else
-            DIR=$(dirname "$(find . -name settings.gradle -not -path '*/projet/*' | head -n 1)")
+          echo "Fichiers présents dans le dépôt :"
+          ls -la
+          # Décompresse tous les .zip envoyés (quel que soit leur nom, ex. « RecitationFR (1).zip »)
+          # Cherche les .zip partout dans le dépôt (racine ou sous-dossier)
+          find . -name "*.zip" -not -path './.git/*' -not -path './projet/*' -print0 |
+          while IFS= read -r -d '' z; do
+            echo "Décompression de : $z"
+            unzip -q -o "$z" -d projet
+          done
+          FOUND=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+          if [ -z "$FOUND" ]; then
+            echo "::error::Projet introuvable. Envoie le fichier RecitationFR.zip à la racine du dépôt (Add file > Upload files)."
+            exit 1
           fi
+          DIR=$(dirname "$FOUND")
           echo "Projet trouvé dans : $DIR"
           echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
 
